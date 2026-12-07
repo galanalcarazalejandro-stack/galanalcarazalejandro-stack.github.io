@@ -3206,7 +3206,7 @@ body::after {
 .bio-band {
   position: relative;
   z-index: 3;
-  height: clamp(330px, 34vw, 520px);
+  height: clamp(220px, 22vw, 340px);
   margin-top: clamp(-90px, -6vw, -50px);
 }
 .bio-marquee {
@@ -3285,7 +3285,7 @@ body::after {
     grid-template-columns: minmax(0, 1fr);
   }
   .bio-band {
-    height: 300px;
+    height: 180px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
