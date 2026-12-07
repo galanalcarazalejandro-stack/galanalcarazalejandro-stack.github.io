@@ -56,6 +56,28 @@ if (typeof window === "undefined") {
   );
 } else {
 const projects = {
+  magus: {
+    title: "MAGUS",
+    video: "imagenes/film-branding-magus.mp4",
+    poster: "imagenes/film-branding-magus.webp",
+    links: [
+      ["Abrir vídeo", "imagenes/film-branding-magus.mp4"],
+      ["Portada El Rookie", "imagenes/magus-02.webp"],
+      ["Portada Make It Real", "imagenes/magus-08.webp"],
+    ],
+  },
+  eladio: {
+    title: "ELADIO CARRIÓN · FAN BRANDING",
+    video: "imagenes/film-eladio-carrion.mp4",
+    poster: "imagenes/film-eladio-carrion.webp",
+    links: [["Abrir vídeo", "imagenes/film-eladio-carrion.mp4"]],
+  },
+  kiddkeo: {
+    title: "KIDD KEO · FAN BRANDING",
+    video: "imagenes/film-kidd-keo.mp4",
+    poster: "imagenes/film-kidd-keo.webp",
+    links: [["Abrir vídeo", "imagenes/film-kidd-keo.mp4"]],
+  },
   carmin: {
     title: "CARMÍN",
     youtubeId: "8_iNv5ftGKc",
@@ -112,7 +134,7 @@ const projects = {
 };
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const cards = [...document.querySelectorAll(".project-card")];
+const cards = [...document.querySelectorAll(".ring-card:not([data-clone])")];
 const dialog = document.getElementById("project-dialog");
 const media = document.getElementById("dialog-media");
 const menu = document.getElementById("site-menu");
@@ -387,8 +409,9 @@ function setProject(id) {
   dialog.scrollTop = 0;
 }
 
-cards.forEach((card) =>
+document.querySelectorAll(".ring-card").forEach((card) =>
   card.addEventListener("click", () => {
+    if (card.closest(".ring")?.dataset.dragged === "1") return;
     opener = card;
     setProject(card.dataset.project);
     dialog.showModal();
@@ -680,7 +703,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   const nativeControls =
     "iframe, video, input, textarea, [contenteditable='true']";
   const glowSurfaces =
-    ".project-card, .header-whatsapp, .menu-toggle, .contact a";
+    ".ring-card, .ring-cat, .header-whatsapp, .menu-toggle, .contact a";
   let enabled = false;
   let visible = false;
   let frame = 0;
@@ -807,6 +830,146 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   finePointer.addEventListener("change", updatePreference);
   reduceMotion.addEventListener("change", updatePreference);
   updatePreference();
+})();
+
+(() => {
+  // Carrusel curvo de proyectos con línea de escáner en el centro.
+  const ring = document.getElementById("ring");
+  if (!ring) return;
+  const all = [...ring.querySelectorAll(".ring-card")];
+  const cats = [...document.querySelectorAll(".ring-cat")];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let step = 13;
+  let span = step * all.length;
+  let offset = 0;
+  let target = null;
+  let last = 0;
+  let visible = false;
+  let hover = false;
+  let drag = null;
+  let frame = 0;
+  const norm = (a) => ((((a + span / 2) % span) + span) % span) - span / 2;
+
+  function layout() {
+    const box = ring.getBoundingClientRect();
+    const radius = Math.max(380, box.width * 0.5);
+    const cardW = all[0].offsetWidth;
+    const prevStep = step;
+    step = (Math.asin(Math.min(0.9, (cardW * 1.14) / radius)) * 180) / Math.PI;
+    span = step * all.length;
+    if (prevStep !== step) offset *= step / prevStep;
+    const center = box.left + box.width / 2;
+    all.forEach((card, i) => {
+      const angle = norm(i * step + offset);
+      const rad = (angle * Math.PI) / 180;
+      const x = Math.sin(rad) * radius;
+      const z = (1 - Math.cos(rad)) * radius * 0.55;
+      const fade = Math.max(0, Math.min(1, (78 - Math.abs(angle)) / 12));
+      card.style.transform = `translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(-angle * 0.9).toFixed(2)}deg)`;
+      card.style.opacity = fade.toFixed(3);
+      card.style.visibility = fade === 0 ? "hidden" : "visible";
+      card.style.zIndex = String(1000 - Math.round(Math.abs(angle) * 5));
+      if (fade > 0) {
+        const r = card.getBoundingClientRect();
+        const cut = Math.max(0, Math.min(1, (center - r.left) / r.width));
+        card.style.setProperty("--cut", `${(cut * 100).toFixed(1)}%`);
+      }
+    });
+  }
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    if (target !== null) {
+      const diff = norm(target - offset);
+      offset += diff * Math.min(1, dt * 4);
+      if (Math.abs(diff) < 0.05) target = null;
+    } else if (!drag) {
+      offset -= dt * (hover ? 1.2 : 4.5);
+    }
+    layout();
+    frame = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
+  }
+  function start() {
+    if (frame || motion.matches) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  ring.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "touch") hover = true;
+  });
+  ring.addEventListener("pointerleave", () => (hover = false));
+  ring.addEventListener("pointerdown", (event) => {
+    drag = { x: event.clientX, start: offset, moved: false };
+    ring.dataset.dragged = "0";
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    if (Math.abs(dx) > 6 && !drag.moved) {
+      drag.moved = true;
+      ring.classList.add("is-dragging");
+      ring.setPointerCapture?.(event.pointerId);
+    }
+    if (drag.moved) {
+      target = null;
+      offset = drag.start + dx * 0.12;
+      if (motion.matches) layout();
+    }
+  });
+  window.addEventListener("pointerup", () => {
+    if (!drag) return;
+    ring.dataset.dragged = drag.moved ? "1" : "0";
+    ring.classList.remove("is-dragging");
+    drag = null;
+    setTimeout(() => (ring.dataset.dragged = "0"), 0);
+  });
+  // Filtrar por categoría y girar hasta el primer proyecto de esa categoría.
+  function filter(cat) {
+    cats.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === cat)));
+    all.forEach((card) => card.classList.toggle("is-dim", Boolean(cat) && card.dataset.cat !== cat));
+    if (!cat) return;
+    let best = null;
+    all.forEach((card, i) => {
+      if (card.dataset.cat !== cat) return;
+      const d = norm(i * step + offset);
+      if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+    });
+    if (best !== null) {
+      target = offset - best;
+      if (motion.matches) {
+        offset = target;
+        target = null;
+        layout();
+      }
+    }
+  }
+  cats.forEach((b) =>
+    b.addEventListener("click", () =>
+      filter(b.getAttribute("aria-pressed") === "true" ? null : b.dataset.cat),
+    ),
+  );
+  // Si se llega desde una carpeta de la portada, se filtra esa categoría.
+  function fromHash() {
+    const cat = cats.find((b) => "#" + b.id === location.hash);
+    if (cat) filter(cat.dataset.cat);
+  }
+  window.addEventListener("hashchange", fromHash);
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a) setTimeout(fromHash, 450);
+  });
+  ring.addEventListener("focusin", (event) => {
+    const card = event.target.closest(".ring-card");
+    if (card) target = -all.indexOf(card) * step;
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) start();
+  }).observe(ring);
+  window.addEventListener("resize", layout);
+  document.addEventListener("visibilitychange", start);
+  layout();
+  fromHash();
 })();
 
 (() => {
@@ -1072,6 +1235,197 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       event.preventDefault();
       setPlaying(!playing);
     }
+  });
+})();
+
+(() => {
+  // Filmmaking: tira de película en vertical. El fotograma del centro se
+  // reproduce en silencio; al pulsarlo se abre con sonido.
+  const strip = document.getElementById("film-strip");
+  if (!strip) return;
+  const frames = [...strip.querySelectorAll(".film-frame")];
+  const tabs = [...document.querySelectorAll(".film-tab")];
+  const bar = document.getElementById("film-progress");
+  const count = document.getElementById("film-count");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const total = String(frames.length).padStart(2, "0");
+  let active = -1;
+  let visible = false;
+  let frame = 0;
+  let idle = 0;
+  let drag = null;
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const center = (el) => el.offsetLeft + el.offsetWidth / 2;
+  function scrollToFrame(i, smooth = true) {
+    const el = frames[(i + frames.length) % frames.length];
+    strip.scrollTo({
+      left: center(el) - strip.clientWidth / 2,
+      behavior: smooth && !motion.matches ? "smooth" : "auto",
+    });
+  }
+  function play(i) {
+    frames.forEach((el, j) => {
+      const video = el.querySelector("video");
+      if (j === i && visible && !motion.matches) {
+        if (!video.src) video.src = el.dataset.src;
+        video.play().catch(() => {});
+      } else if (!video.paused) video.pause();
+    });
+  }
+  function update() {
+    frame = 0;
+    const mid = strip.scrollLeft + strip.clientWidth / 2;
+    let best = 0;
+    frames.forEach((el, i) => {
+      const d = (center(el) - mid) / el.offsetWidth;
+      if (Math.abs(d) < Math.abs((center(frames[best]) - mid) / frames[best].offsetWidth)) best = i;
+      const c = Math.max(-2.2, Math.min(2.2, d));
+      el.style.setProperty("--d", c.toFixed(3));
+      el.style.setProperty("--ad", Math.abs(c).toFixed(3));
+    });
+    const max = strip.scrollWidth - strip.clientWidth;
+    bar.style.transform = `scaleX(${max > 0 ? (strip.scrollLeft / max).toFixed(3) : 0})`;
+    if (best !== active) {
+      active = best;
+      frames.forEach((el, i) => el.classList.toggle("is-active", i === best));
+      count.textContent = `${pad(best + 1)} / ${total}`;
+      tabs.forEach((t) =>
+        t.setAttribute("aria-pressed", String(t.dataset.cat === frames[best].dataset.cat)),
+      );
+      play(best);
+    }
+  }
+  const queue = () => frame || (frame = requestAnimationFrame(update));
+  strip.addEventListener("scroll", () => {
+    idle = performance.now();
+    queue();
+  }, { passive: true });
+  window.addEventListener("resize", queue);
+
+  // Código de tiempo del visor.
+  (function tc() {
+    const el = frames[active];
+    if (el && visible) {
+      const t = el.querySelector("video").currentTime || 0;
+      const f = Math.floor((t % 1) * 30);
+      el.querySelector(".film-tc").textContent =
+        `00:${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}:${pad(f)}`;
+    }
+    requestAnimationFrame(tc);
+  })();
+
+  // Arrastrar con el ratón (en táctil el desplazamiento es nativo).
+  strip.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    drag = { x: e.clientX, left: strip.scrollLeft, moved: false };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 5 && !drag.moved) {
+      drag.moved = true;
+      strip.classList.add("is-dragging");
+    }
+    if (drag.moved) strip.scrollLeft = drag.left - dx;
+  });
+  window.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    strip.classList.remove("is-dragging");
+    if (moved) {
+      strip.dataset.dragged = "1";
+      setTimeout(() => (strip.dataset.dragged = "0"), 0);
+      scrollToFrame(active);
+    }
+  });
+
+  document.getElementById("film-prev").addEventListener("click", () => scrollToFrame(active - 1));
+  document.getElementById("film-next").addEventListener("click", () => scrollToFrame(active + 1));
+  tabs.forEach((t) =>
+    t.addEventListener("click", () =>
+      scrollToFrame(frames.findIndex((el) => el.dataset.cat === t.dataset.cat)),
+    ),
+  );
+
+  // Avanza solo cuando nadie está tocando la tira.
+  setInterval(() => {
+    if (!visible || motion.matches || dialog.open || drag) return;
+    if (performance.now() - idle < 9000) return;
+    if (strip.matches(":hover")) return;
+    scrollToFrame(active + 1);
+    idle = performance.now() - 2500;
+  }, 7000);
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    play(visible ? active : -1);
+  }, { threshold: 0.35 }).observe(strip);
+
+  // Visor a pantalla completa con sonido.
+  const dialog = document.getElementById("film-dialog");
+  const player = document.getElementById("film-player");
+  let open = 0;
+  function show(i) {
+    open = (i + frames.length) % frames.length;
+    const el = frames[open];
+    document.getElementById("film-dialog-title").textContent = el.dataset.title;
+    document.getElementById("film-dialog-sub").textContent = el.dataset.sub;
+    document.getElementById("film-dcount").textContent = `${pad(open + 1)} / ${total}`;
+    player.poster = el.querySelector("img").src;
+    player.src = el.dataset.src;
+    player.play().catch(() => {});
+  }
+  function close() {
+    if (!dialog.open) return;
+    player.pause();
+    dialog.classList.add("is-closing");
+    setTimeout(() => {
+      dialog.classList.remove("is-closing");
+      dialog.close();
+    }, motion.matches ? 0 : 280);
+  }
+  frames.forEach((el, i) =>
+    el.addEventListener("click", () => {
+      if (strip.dataset.dragged === "1") return;
+      if (i !== active) {
+        scrollToFrame(i);
+        return;
+      }
+      el.querySelector("video").pause();
+      show(i);
+      dialog.showModal();
+    }),
+  );
+  document.getElementById("film-close").addEventListener("click", close);
+  document.getElementById("film-dprev").addEventListener("click", () => show(open - 1));
+  document.getElementById("film-dnext").addEventListener("click", () => show(open + 1));
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    scrollToFrame(open, false);
+    play(active);
+  });
+
+  // Llegar con #coches-de-lujo o #promocionales.
+  function fromHash() {
+    const t = tabs.find((b) => "#" + b.id === location.hash);
+    if (t) t.click();
+  }
+  window.addEventListener("hashchange", fromHash);
+  requestAnimationFrame(() => {
+    scrollToFrame(0, false);
+    update();
+    fromHash();
   });
 })();
 
