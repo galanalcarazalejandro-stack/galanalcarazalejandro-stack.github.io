@@ -582,21 +582,47 @@ if ("IntersectionObserver" in window) {
   new IntersectionObserver(([entry]) => {
     heroVisible = entry.isIntersecting;
     scheduleFolderCycle();
+    syncFolderVideos();
   }, { threshold: 0.35 }).observe(heroSection);
 }
 scheduleFolderCycle();
-// La carpeta de portadas va pasando por los álbumes.
-const coverCycle = [...document.querySelectorAll(".folder-media-cycle img")];
-if (coverCycle.length) {
-  let cover = 0;
-  coverCycle[0].classList.add("is-current");
-  setInterval(() => {
-    if (reducedMotion.matches || document.hidden) return;
-    coverCycle[cover].classList.remove("is-current");
-    cover = (cover + 1) % coverCycle.length;
-    coverCycle[cover].classList.add("is-current");
-  }, 2200);
+// Cada carpeta con varias imágenes las va pasando (portadas, fotos y el
+// personaje girando); las de vídeo se reproducen cuando están abiertas.
+document
+  .querySelectorAll(".folder-media-cycle, .folder-media-turn")
+  .forEach((box) => {
+    const imgs = [...box.querySelectorAll("img")];
+    if (imgs.length < 2) return;
+    let i = 0;
+    imgs[0].classList.add("is-current");
+    setInterval(() => {
+      if (reducedMotion.matches || document.hidden || !heroVisible) return;
+      imgs[i].classList.remove("is-current");
+      i = (i + 1) % imgs.length;
+      imgs[i].classList.add("is-current");
+    }, Number(box.dataset.cycle) || 2200);
+  });
+const folderVideos = folders.map((folder) =>
+  folder.querySelector(".folder-media-video video"),
+);
+function syncFolderVideos() {
+  folderVideos.forEach((video, i) => {
+    if (!video) return;
+    const on = i === activeFolder && heroVisible && !document.hidden && !reducedMotion.matches;
+    if (on) {
+      if (!video.src) video.src = video.dataset.src;
+      video.play().then(() => {
+        if (!video.classList.contains("is-playing")) video.classList.add("is-playing");
+      }).catch(() => {});
+    } else if (!video.paused) video.pause();
+  });
 }
+const folderWatch = new MutationObserver(syncFolderVideos);
+folders.forEach((folder) =>
+  folderWatch.observe(folder, { attributeFilter: ["class"] }),
+);
+document.addEventListener("visibilitychange", syncFolderVideos);
+syncFolderVideos();
 
 function splitBounceText(element) {
   const accessibleText = element.innerText.replace(/\s+/g, " ").trim();
@@ -1133,7 +1159,10 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   }
 
   marquee.querySelectorAll(".disc").forEach((disc) =>
-    disc.addEventListener("click", () => open(Number(disc.dataset.index))),
+    disc.addEventListener("click", () => {
+      if (marquee.dataset.dragged === "1") return;
+      open(Number(disc.dataset.index));
+    }),
   );
 
   // Los discos pasan de uno en uno: avanzan, se paran en el centro y siguen.
@@ -1189,18 +1218,97 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     marqueeVisible = entry.isIntersecting;
     scheduleSteps();
   }, { threshold: 0.3 }).observe(marquee);
-  // Deslizar en móvil para pasar disco.
-  let touchX = null;
-  marquee.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
-  marquee.addEventListener("touchend", (e) => {
-    if (touchX === null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) < 40) return;
-    if (dx < 0) advance();
-    else if (step > 0) place(step - 1);
+  // Arrastrar con el ratón, el dedo o el touchpad para pasar discos.
+  const offsetOf = (i) => discs[i].offsetLeft - discs[0].offsetLeft;
+  let drag = null;
+  function settle(index) {
+    const n = albums.length;
+    track.classList.remove("no-anim");
+    place(Math.max(0, Math.min(discs.length - 1, index)));
+    if (step >= n) {
+      setTimeout(() => {
+        place(step - n, false);
+        void track.offsetWidth;
+        track.classList.remove("no-anim");
+      }, 1300);
+    }
     scheduleSteps();
-  }, { passive: true });
+  }
+  marquee.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    drag = { x: event.clientX, y: event.clientY, base: 0, moved: false, id: event.pointerId };
+    clearInterval(stepTimer);
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    if (!drag.moved) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(event.clientY - drag.y) > Math.abs(dx)) {
+        drag = null;
+        scheduleSteps();
+        return;
+      }
+      drag.moved = true;
+      // Si estamos en los primeros, saltamos a su copia para poder ir hacia atrás.
+      if (step < 2) place(step + albums.length, false);
+      drag.base = offsetOf(step);
+      marquee.classList.add("is-dragging");
+      track.classList.add("no-anim");
+    }
+    const shift = Math.max(0, Math.min(offsetOf(discs.length - 1), drag.base - dx));
+    track.style.setProperty("--shift", `${-shift}px`);
+    // El disco más cercano al centro se marca como actual mientras arrastras.
+    const near = discs.reduce(
+      (best, _, i) => (Math.abs(offsetOf(i) - shift) < Math.abs(offsetOf(best) - shift) ? i : best),
+      0,
+    );
+    discs.forEach((disc, i) => disc.classList.toggle("is-current", i === near));
+  });
+  function endDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { moved, x, base } = drag;
+    drag = null;
+    marquee.classList.remove("is-dragging");
+    if (!moved) {
+      scheduleSteps();
+      return;
+    }
+    marquee.dataset.dragged = "1";
+    setTimeout(() => (marquee.dataset.dragged = "0"), 0);
+    const shift = base - (event.clientX - x);
+    const gap = offsetOf(1);
+    let index = Math.round(shift / gap);
+    // Un gesto corto pero claro también pasa de disco.
+    if (index === step && Math.abs(event.clientX - x) > gap * 0.15)
+      index += event.clientX < x ? 1 : -1;
+    settle(index);
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  marquee.addEventListener("dragstart", (event) => event.preventDefault());
+  // Desplazamiento horizontal con dos dedos en el touchpad.
+  let wheelAcc = 0;
+  let wheelLock = 0;
+  marquee.addEventListener(
+    "wheel",
+    (event) => {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now < wheelLock) return;
+      wheelAcc += event.deltaX;
+      if (Math.abs(wheelAcc) < 40) return;
+      const dir = wheelAcc > 0 ? 1 : -1;
+      wheelAcc = 0;
+      wheelLock = now + 650;
+      clearInterval(stepTimer);
+      if (dir < 0 && step < 1) place(step + albums.length, false);
+      void track.offsetWidth;
+      settle(step + dir);
+    },
+    { passive: false },
+  );
   place(0, false);
   sleeves.forEach((sleeve, i) =>
     sleeve.addEventListener("click", () => {

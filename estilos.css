@@ -4068,3 +4068,62 @@ body::after {
 .dialog-media video {
   background: #05070d;
 }
+
+/* Carpetas de la portada: personaje girando y vídeos en bucle */
+.folder-media-turn {
+  background:
+    var(--grain),
+    radial-gradient(70% 50% at 50% 70%, rgba(47, 107, 255, 0.7), transparent 70%),
+    linear-gradient(180deg, #0a1430, #05070d);
+  background-size: 220px, auto, auto;
+}
+.folder-media-turn img {
+  inset: 6% -20% 0;
+  width: 140%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  opacity: 0;
+  transition: none;
+}
+.folder-media-turn img.is-current {
+  opacity: 1;
+}
+.folder.is-active .folder-media-turn img {
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.12);
+  transform-origin: 50% 100%;
+}
+.folder.is-active .folder-media-turn img {
+  filter: drop-shadow(0 20px 30px rgba(5, 7, 13, 0.6));
+}
+.folder-media-video video {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  opacity: 0;
+  filter: grayscale(1) contrast(1.15) brightness(0.85);
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02);
+  transition:
+    opacity 0.8s ease,
+    filter 0.9s var(--ease),
+    transform 1.2s var(--ease);
+  pointer-events: none;
+}
+.folder.is-active .folder-media-video video.is-playing {
+  opacity: 1;
+  filter: none;
+}
+/* Discos arrastrables */
+.disc-marquee {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.disc-marquee.is-dragging {
+  cursor: grabbing;
+}
+.disc-marquee img {
+  -webkit-user-drag: none;
+}
