@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#102c69" />
+    <meta name="theme-color" content="#05070d" />
     <meta
       name="description"
       content="Portfolio de GFX, diseñador gráfico freelance en la zona de Valencia. Identidad visual, fotografía y audiovisual."
@@ -101,53 +101,131 @@
       </div>
     </dialog>
     <main id="contenido">
-      <section
-        class="hero"
-        id="inicio"
-        aria-label="GFX, portfolio de diseño gráfico"
-      >
-        <div
-          class="hero-stage"
-          id="hero-stage"
-          role="img"
-          aria-label="Composición GFX en azul con un diseñador delante de grandes letras blancas"
-        >
-          <div class="hero-background hero-layer" aria-hidden="true">
-            <img
-              src="imagenes/hero-background.png"
-              alt=""
-              fetchpriority="high"
-            />
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <div class="hero-stage" id="hero-stage">
+          <div class="hero-aura" aria-hidden="true">
+            <i></i><i></i><i></i>
           </div>
-          <div class="hero-type hero-layer" aria-hidden="true">
-            <picture>
-              <source
-                media="(max-width: 600px)"
-                srcset="imagenes/hero-gfx-mobile.webp"
-              />
-              <img
-                src="imagenes/hero-gfx.png"
-                alt=""
-                fetchpriority="high"
-              />
-            </picture>
+          <div class="hero-spine">
+            <h1 id="hero-title" class="hero-title">
+              <img src="imagenes/gfx-logo.png" alt="GFX." width="241" height="91" />
+            </h1>
+            <p class="hero-claim">
+              Diseño gráfico <em>freelance</em> desde Valencia
+            </p>
+            <p class="hero-hint" aria-hidden="true">
+              <span>Elige una carpeta</span>
+              <span class="hero-hint-line"></span>
+            </p>
+            <p class="hero-meta">
+              Alejandro Galán Alcaraz<br />Portfolio ©2026<br />Identidad, foto y audiovisual
+            </p>
           </div>
-          <div class="hero-person hero-layer" aria-hidden="true">
-            <picture>
-              <source
-                media="(max-width: 600px)"
-                srcset="imagenes/hero-person-mobile.webp"
-              />
-              <img
-                src="imagenes/hero-person.png"
-                alt=""
-                fetchpriority="high"
-              />
-            </picture>
-          </div>
+          <nav class="folders" id="folders" aria-label="Secciones del portfolio">
+            <a class="folder is-active" href="#portadas" style="--i: 0">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>01</b><small>Portadas</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media folder-media-cycle">
+                  <img src="imagenes/album-one-million.webp" alt="" fetchpriority="high" />
+                  <img src="imagenes/album-igot.webp" alt="" loading="lazy" />
+                  <img src="imagenes/album-trap-life.webp" alt="" loading="lazy" />
+                  <img src="imagenes/album-drakukeo-03.webp" alt="" loading="lazy" />
+                </span>
+                <span class="folder-info">
+                  <span class="folder-kicker">01 / Especialidad</span>
+                  <span class="folder-name">Portadas de álbumes</span>
+                  <span class="folder-desc">Artwork para singles, EPs y discos.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+            <a class="folder" href="#sobre-mi" style="--i: 1">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>02</b><small>Sobre mí</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media">
+                  <img src="imagenes/carpeta-sobre-mi.webp" alt="" />
+                </span>
+                <span class="folder-info">
+                  <span class="folder-kicker">02 / Perfil</span>
+                  <span class="folder-name">Sobre mí</span>
+                  <span class="folder-desc">Quién hay detrás de GFX.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+            <a class="folder" href="#identidad" style="--i: 2">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>03</b><small>Identidad</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media">
+                  <img src="imagenes/page-13.webp" alt="" loading="lazy" style="object-position: 30% 50%" />
+                </span>
+                <span class="folder-info">
+                  <span class="folder-kicker">03 / Proyectos</span>
+                  <span class="folder-name">Identidad corporativa</span>
+                  <span class="folder-desc">Marcas, manuales y sistemas visuales.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+            <a class="folder" href="#audiovisual" style="--i: 3">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>04</b><small>Audiovisual</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media">
+                  <img src="imagenes/album-ice.webp" alt="" loading="lazy" />
+                </span>
+                <span class="folder-info">
+                  <span class="folder-kicker">04 / Proyectos</span>
+                  <span class="folder-name">Edición audiovisual</span>
+                  <span class="folder-desc">Vídeos y piezas en movimiento.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+            <a class="folder" href="#fotografia" style="--i: 4">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>05</b><small>Fotografía</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media">
+                  <img src="imagenes/fotografia-2.webp" alt="" loading="lazy" />
+                </span>
+                <span class="folder-info">
+                  <span class="folder-kicker">05 / Proyectos</span>
+                  <span class="folder-name">Fotografía</span>
+                  <span class="folder-desc">Retrato, detalle y archivo personal.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+            <a class="folder folder-contact" href="#contacto" style="--i: 5">
+              <span class="folder-tab" aria-hidden="true"
+                ><b>06</b><small>Contacto</small></span
+              >
+              <span class="folder-sheet">
+                <span class="folder-media folder-media-gradient" aria-hidden="true"
+                  ><span>¿Hablamos?</span></span
+                >
+                <span class="folder-info">
+                  <span class="folder-kicker">06 / Contacto</span>
+                  <span class="folder-name">Tu proyecto</span>
+                  <span class="folder-desc">WhatsApp o correo, como prefieras.</span>
+                  <span class="folder-open">Abrir carpeta <span aria-hidden="true">↗</span></span>
+                </span>
+              </span>
+            </a>
+          </nav>
+          <div class="hero-grain" aria-hidden="true"></div>
         </div>
       </section>
-      <section class="vinyl-section" aria-labelledby="album-title">
+      <section class="vinyl-section" id="portadas" aria-labelledby="album-title">
         <div class="album-heading">
           <h2 id="album-title">
             Especializado en portadas de álbumes<span>.</span>
@@ -432,7 +510,7 @@
         id="sobre-mi"
         aria-labelledby="about-title"
       >
-        <h1 id="about-title" class="motion-target bounce-text">Sobre mí.</h1>
+        <h2 id="about-title" class="motion-target bounce-text">Sobre mí.</h2>
         <div class="about-copy motion-target">
           <p>
             Desde pequeño, la creatividad ha sido mi forma de mirar el mundo. En
@@ -465,7 +543,7 @@
             Proyectos<span>.</span>
           </h2>
         </div>
-        <section class="project-category" aria-labelledby="identity-title">
+        <section class="project-category" id="identidad" aria-labelledby="identity-title">
           <div class="project-category-heading motion-target">
             <h3 id="identity-title">Identidad corporativa</h3>
           </div>
@@ -495,7 +573,7 @@
             </button>
           </div>
         </section>
-        <section class="project-category" aria-labelledby="audiovisual-title">
+        <section class="project-category" id="audiovisual" aria-labelledby="audiovisual-title">
           <div class="project-category-heading motion-target">
             <h3 id="audiovisual-title">Edición audiovisual</h3>
           </div>
@@ -546,7 +624,7 @@
             </button>
           </div>
         </section>
-        <section class="project-category" aria-labelledby="photography-title">
+        <section class="project-category" id="fotografia" aria-labelledby="photography-title">
           <div class="project-category-heading motion-target">
             <h3 id="photography-title">Fotografía</h3>
           </div>
