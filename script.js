@@ -810,6 +810,50 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
 })();
 
 (() => {
+  // Personaje girando: avanza solo y se puede arrastrar para girarlo.
+  const turn = document.getElementById("turn");
+  if (!turn) return;
+  const frames = [...turn.querySelectorAll("img")];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+  let timer = 0;
+  let visible = false;
+  let drag = null;
+  frames.forEach((img) => (img.loading = "eager"));
+  function show(i) {
+    index = (i + frames.length) % frames.length;
+    frames.forEach((img, n) => img.classList.toggle("is-on", n === index));
+  }
+  function schedule() {
+    clearInterval(timer);
+    if (motion.matches || !visible || drag || document.hidden) return;
+    timer = setInterval(() => show(index + 1), 420);
+  }
+  turn.addEventListener("pointerdown", (event) => {
+    drag = { x: event.clientX, start: index };
+    turn.setPointerCapture(event.pointerId);
+    turn.classList.add("is-dragging");
+    schedule();
+  });
+  turn.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    show(drag.start - Math.round((event.clientX - drag.x) / 36));
+  });
+  const end = () => {
+    drag = null;
+    turn.classList.remove("is-dragging");
+    schedule();
+  };
+  turn.addEventListener("pointerup", end);
+  turn.addEventListener("pointercancel", end);
+  document.addEventListener("visibilitychange", schedule);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+  }).observe(turn);
+})();
+
+(() => {
   const marquee = document.getElementById("disc-marquee");
   const deck = document.getElementById("deck-dialog");
   if (!marquee || !deck) return;

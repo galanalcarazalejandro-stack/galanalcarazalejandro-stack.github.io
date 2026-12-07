@@ -3025,3 +3025,270 @@ body::after {
     animation: none;
   }
 }
+
+/* ==========================================================
+   Sobre mí: papel con cuadrícula, personaje girando y banda
+   ========================================================== */
+.bio {
+  position: relative;
+  overflow: hidden;
+  background:
+    var(--grain),
+    radial-gradient(70% 90% at 80% 100%, rgba(47, 107, 255, 0.6), transparent 65%),
+    linear-gradient(160deg, #05070d 0%, #0a1430 60%, #12307a 100%);
+  background-size: 220px, auto, auto;
+}
+.bio-paper-wrap {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 18px 26px rgba(5, 7, 13, 0.55));
+}
+.bio-paper {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.9fr) minmax(170px, 0.75fr);
+  gap: clamp(24px, 4vw, 70px);
+  padding: clamp(40px, 6vw, 96px) clamp(22px, 5vw, 90px) clamp(70px, 8vw, 120px);
+  color: var(--ink);
+  background:
+    linear-gradient(rgba(47, 107, 255, 0.1) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(47, 107, 255, 0.1) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(60% 50% at 20% 20%, #ffffff, transparent 70%),
+    radial-gradient(50% 60% at 90% 80%, rgba(47, 107, 255, 0.2), transparent 70%),
+    linear-gradient(170deg, #f8faff, #e3ebfa 60%, #cddcf5);
+  background-size: 28px 28px, 28px 28px, auto, auto, auto;
+  clip-path: polygon(0 0, 100% 0, 100.00% calc(100% - 8px), 97.92% calc(100% - 16px), 95.83% calc(100% - 18px), 93.75% calc(100% - 4px), 91.67% calc(100% - 10px), 89.58% calc(100% - 10px), 87.50% calc(100% - 8px), 85.42% calc(100% - 4px), 83.33% calc(100% - 22px), 81.25% calc(100% - 4px), 79.17% calc(100% - 10px), 77.08% calc(100% - 18px), 75.00% calc(100% - 18px), 72.92% calc(100% - 10px), 70.83% calc(100% - 22px), 68.75% calc(100% - 10px), 66.67% calc(100% - 18px), 64.58% calc(100% - 4px), 62.50% calc(100% - 10px), 60.42% calc(100% - 22px), 58.33% calc(100% - 4px), 56.25% calc(100% - 18px), 54.17% calc(100% - 4px), 52.08% calc(100% - 22px), 50.00% calc(100% - 4px), 47.92% calc(100% - 16px), 45.83% calc(100% - 28px), 43.75% calc(100% - 18px), 41.67% calc(100% - 16px), 39.58% calc(100% - 10px), 37.50% calc(100% - 28px), 35.42% calc(100% - 16px), 33.33% calc(100% - 10px), 31.25% calc(100% - 22px), 29.17% calc(100% - 8px), 27.08% calc(100% - 10px), 25.00% calc(100% - 10px), 22.92% calc(100% - 4px), 20.83% calc(100% - 22px), 18.75% calc(100% - 26px), 16.67% calc(100% - 18px), 14.58% calc(100% - 8px), 12.50% calc(100% - 26px), 10.42% calc(100% - 26px), 8.33% calc(100% - 8px), 6.25% calc(100% - 28px), 4.17% calc(100% - 22px), 2.08% calc(100% - 16px), 0.00% calc(100% - 22px));
+}
+/* Marco de selección con el personaje girando */
+.turn {
+  position: relative;
+  align-self: start;
+  margin: 0;
+  aspect-ratio: 274 / 900;
+  max-height: 640px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.turn.is-dragging {
+  cursor: grabbing;
+}
+.turn img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 18px rgba(10, 20, 48, 0.25));
+}
+.turn img.is-on {
+  opacity: 1;
+}
+.turn-box {
+  position: absolute;
+  inset: -12px;
+  border: 1.5px solid var(--electric);
+  pointer-events: none;
+}
+.turn-box i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 1.5px solid var(--electric);
+  transform: translate(-50%, -50%);
+}
+.turn-box .h0 { left: 0; top: 0; }
+.turn-box .h1 { left: 50%; top: 0; }
+.turn-box .h2 { left: 100%; top: 0; }
+.turn-box .h3 { left: 100%; top: 50%; }
+.turn-box .h4 { left: 100%; top: 100%; }
+.turn-box .h5 { left: 50%; top: 100%; }
+.turn-box .h6 { left: 0; top: 100%; }
+.turn-box .h7 { left: 0; top: 50%; }
+.turn-layer {
+  position: absolute;
+  top: -40px;
+  left: -12px;
+  padding: 3px 8px;
+  background: var(--electric);
+  color: #fff;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.turn-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -46px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(10, 20, 48, 0.6);
+}
+/* Texto */
+.bio-main {
+  align-self: start;
+  min-width: 0;
+}
+.bio-kicker {
+  margin: 0 0 8px;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--navy);
+}
+.bio-main h2 {
+  margin: 0 0 clamp(18px, 2vw, 28px);
+  font-size: clamp(64px, 8.4vw, 150px);
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.075em;
+  color: var(--ink);
+}
+.bio-copy {
+  display: grid;
+  gap: 1.05em;
+  max-width: 62ch;
+  font-size: clamp(16px, 1.25vw, 19px);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+  color: #1a2436;
+}
+.bio-copy p {
+  margin: 0;
+}
+.bio-side {
+  align-self: start;
+  display: grid;
+  gap: 8px;
+  padding-top: clamp(10px, 2vw, 30px);
+}
+.bio-side h3 {
+  margin: 16px 0 2px;
+  font-size: clamp(20px, 1.8vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+.bio-side h3:first-child {
+  margin-top: 0;
+}
+.bio-side ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bio-side :is(li, p) {
+  margin: 0;
+  font-size: 15px;
+}
+.bio-side a {
+  display: inline-flex;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(10, 20, 48, 0.25);
+  background: rgba(255, 255, 255, 0.55);
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.bio-side a:hover {
+  background: var(--ink);
+  color: #fff;
+}
+/* Banda oscura con texto en movimiento y retrato recortado */
+.bio-band {
+  position: relative;
+  z-index: 3;
+  height: clamp(330px, 34vw, 520px);
+  margin-top: clamp(-90px, -6vw, -50px);
+}
+.bio-marquee {
+  position: absolute;
+  inset: 52% 0 auto;
+  transform: translateY(-50%) rotate(-2deg);
+  overflow: hidden;
+}
+.bio-marquee > div {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  width: max-content;
+  font-size: clamp(58px, 9vw, 160px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: bio-run 28s linear infinite;
+}
+.bio-marquee span {
+  background: linear-gradient(180deg, #ffffff 30%, #9dbcff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: italic;
+}
+.bio-marquee b {
+  font-size: 0.5em;
+  color: var(--electric);
+}
+@keyframes bio-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.bio-portrait {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  transform: translateX(-50%);
+  filter: url(#cut-outline) drop-shadow(0 20px 40px rgba(5, 7, 13, 0.6));
+}
+.bio-defs {
+  position: absolute;
+}
+@media (max-width: 900px) {
+  .bio-paper {
+    grid-template-columns: minmax(130px, 0.6fr) minmax(0, 1.4fr);
+  }
+  .bio-side {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+  .bio-side h3 {
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .bio-paper {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 70px;
+  }
+  .turn {
+    justify-self: center;
+    width: 120px;
+    margin-bottom: 44px;
+  }
+  .bio-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bio-band {
+    height: 300px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bio-marquee > div {
+    animation: none;
+  }
+}
