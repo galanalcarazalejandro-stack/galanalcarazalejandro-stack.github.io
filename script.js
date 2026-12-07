@@ -1163,22 +1163,15 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   }
   function scheduleSteps() {
     clearInterval(stepTimer);
-    if (motion.matches || marqueeHover || !marqueeVisible || document.hidden || deck.open)
-      return;
-    stepTimer = setInterval(advance, 3400);
+    // Avanzan solos siempre que se vean; solo se paran con el tocadiscos
+    // abierto o mientras se navega con el teclado.
+    if (marqueeHover || !marqueeVisible || document.hidden || deck.open) return;
+    stepTimer = setInterval(advance, 3000);
   }
-  marquee.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "touch") return;
-    marqueeHover = true;
-    scheduleSteps();
-  });
-  marquee.addEventListener("pointerleave", () => {
-    marqueeHover = false;
-    scheduleSteps();
-  });
   marquee.addEventListener("focusin", (event) => {
     const disc = event.target.closest(".disc");
-    if (disc) place(discs.indexOf(disc));
+    if (!disc || !disc.matches(":focus-visible")) return;
+    place(discs.indexOf(disc));
     marqueeHover = true;
     scheduleSteps();
   });
@@ -1186,7 +1179,10 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     marqueeHover = false;
     scheduleSteps();
   });
-  deck.addEventListener("close", scheduleSteps);
+  deck.addEventListener("close", () => {
+    marqueeHover = false;
+    scheduleSteps();
+  });
   document.addEventListener("visibilitychange", scheduleSteps);
   window.addEventListener("resize", () => place(step, false));
   new IntersectionObserver(([entry]) => {
