@@ -464,21 +464,116 @@ menu.querySelectorAll("nav a").forEach((link) => {
 const heroStage = document.getElementById("hero-stage");
 const heroSection = document.querySelector(".hero");
 const siteHeader = document.querySelector(".site-header");
+const folderNav = document.getElementById("folders");
+const folders = [...folderNav.querySelectorAll(".folder")];
+let activeFolder = 0;
+let folderTimer = 0;
+let folderPaused = false;
+let heroVisible = true;
+function activateFolder(index) {
+  activeFolder = (index + folders.length) % folders.length;
+  folders.forEach((folder, i) =>
+    folder.classList.toggle("is-active", i === activeFolder),
+  );
+}
+function scheduleFolderCycle() {
+  clearTimeout(folderTimer);
+  if (reducedMotion.matches || folderPaused || !heroVisible || document.hidden)
+    return;
+  folderTimer = setTimeout(() => {
+    activateFolder(activeFolder + 1);
+    scheduleFolderCycle();
+  }, 3600);
+}
+folders.forEach((folder, index) => {
+  folder.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "touch") activateFolder(index);
+  });
+  folder.addEventListener("focus", () => {
+    // Solo el teclado abre al enfocar; en táctil decide el primer toque.
+    if (folder.matches(":focus-visible")) activateFolder(index);
+  });
+  folder.addEventListener("click", (event) => {
+    // En táctil, el primer toque abre la carpeta y el segundo entra.
+    if (!folder.classList.contains("is-active")) {
+      event.preventDefault();
+      folderPaused = true;
+      activateFolder(index);
+      return;
+    }
+    const target = document.querySelector(folder.getAttribute("href"));
+    if (!target || reducedMotion.matches) return;
+    event.preventDefault();
+    folder.classList.add("is-opening");
+    setTimeout(() => {
+      folder.classList.remove("is-opening");
+      history.pushState(null, "", folder.getAttribute("href"));
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 380);
+  });
+  folder.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+      event.key
+    ];
+    if (!step) return;
+    event.preventDefault();
+    folders[(index + step + folders.length) % folders.length].focus();
+  });
+});
+folderNav.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "touch") return;
+  folderPaused = true;
+  scheduleFolderCycle();
+});
+folderNav.addEventListener("pointerleave", () => {
+  folderPaused = false;
+  scheduleFolderCycle();
+  folders.forEach((folder) => {
+    folder.style.removeProperty("--px");
+    folder.style.removeProperty("--py");
+  });
+});
+folderNav.addEventListener("focusin", () => {
+  folderPaused = true;
+  scheduleFolderCycle();
+});
+folderNav.addEventListener("focusout", (event) => {
+  if (folderNav.contains(event.relatedTarget)) return;
+  folderPaused = false;
+  scheduleFolderCycle();
+});
+// Paralaje suave de las imágenes dentro de cada carpeta.
 heroStage.addEventListener("pointermove", (event) => {
   if (reducedMotion.matches || event.pointerType === "touch") return;
   const box = heroStage.getBoundingClientRect();
   const x = (event.clientX - box.left) / box.width - 0.5;
   const y = (event.clientY - box.top) / box.height - 0.5;
-  heroStage.style.setProperty("--type-x", `${(-x * 13).toFixed(1)}px`);
-  heroStage.style.setProperty("--type-y", `${(-y * 9).toFixed(1)}px`);
-  heroStage.style.setProperty("--person-x", `${(x * 16).toFixed(1)}px`);
-  heroStage.style.setProperty("--person-y", `${(y * 12).toFixed(1)}px`);
+  folders.forEach((folder, i) => {
+    const depth = 10 + i * 3;
+    folder.style.setProperty("--px", `${(-x * depth).toFixed(1)}px`);
+    folder.style.setProperty("--py", `${(-y * depth).toFixed(1)}px`);
+  });
 });
-heroStage.addEventListener("pointerleave", () => {
-  ["--type-x", "--type-y", "--person-x", "--person-y"].forEach((name) =>
-    heroStage.style.removeProperty(name),
-  );
-});
+document.addEventListener("visibilitychange", scheduleFolderCycle);
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    heroVisible = entry.isIntersecting;
+    scheduleFolderCycle();
+  }, { threshold: 0.35 }).observe(heroSection);
+}
+scheduleFolderCycle();
+// La carpeta de portadas va pasando por los álbumes.
+const coverCycle = [...document.querySelectorAll(".folder-media-cycle img")];
+if (coverCycle.length) {
+  let cover = 0;
+  coverCycle[0].classList.add("is-current");
+  setInterval(() => {
+    if (reducedMotion.matches || document.hidden) return;
+    coverCycle[cover].classList.remove("is-current");
+    cover = (cover + 1) % coverCycle.length;
+    coverCycle[cover].classList.add("is-current");
+  }, 2200);
+}
 
 function splitBounceText(element) {
   const accessibleText = element.innerText.replace(/\s+/g, " ").trim();
@@ -530,21 +625,9 @@ function updateScrollEffects() {
   const progress = reducedMotion.matches
     ? 0
     : Math.max(0, Math.min(1, scrollY / Math.max(1, heroSection.offsetHeight)));
-  const scale = 1 - progress * 0.38;
+  const scale = 1 - progress * 0.12;
   heroStage.style.setProperty("--hero-scale", scale.toFixed(4));
   heroStage.style.setProperty("--hero-shadow", (progress * 0.24).toFixed(3));
-  heroStage.style.setProperty(
-    "--background-scale",
-    (1 + progress * 0.08).toFixed(4),
-  );
-  heroStage.style.setProperty(
-    "--type-scroll",
-    `${(-progress * 45).toFixed(2)}px`,
-  );
-  heroStage.style.setProperty(
-    "--person-scroll",
-    `${(progress * 24).toFixed(2)}px`,
-  );
   heroStage.style.visibility = progress >= 1 ? "hidden" : "visible";
 }
 function scheduleScrollEffects() {
