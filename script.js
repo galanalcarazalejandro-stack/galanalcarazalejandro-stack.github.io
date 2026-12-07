@@ -907,6 +907,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     angle = 0;
     record.classList.remove("is-leaving");
     deck.showModal();
+    clearInterval(stepTimer);
     if (!motion.matches) {
       record.classList.add("is-entering");
       clearTimeout(swapTimer);
@@ -927,6 +928,77 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   marquee.querySelectorAll(".disc").forEach((disc) =>
     disc.addEventListener("click", () => open(Number(disc.dataset.index))),
   );
+
+  // Los discos pasan de uno en uno: avanzan, se paran en el centro y siguen.
+  const track = marquee.querySelector(".disc-track");
+  const discs = [...track.querySelectorAll(".disc")];
+  let step = 0;
+  let stepTimer = 0;
+  let marqueeHover = false;
+  let marqueeVisible = false;
+  function place(index, animate = true) {
+    step = index;
+    track.classList.toggle("no-anim", !animate);
+    const shift = discs[step].offsetLeft - discs[0].offsetLeft;
+    track.style.setProperty("--shift", `${-shift}px`);
+    discs.forEach((disc, i) => disc.classList.toggle("is-current", i === step));
+  }
+  function advance() {
+    place(step + 1);
+    if (step >= albums.length) {
+      // Al llegar a las copias, vuelve sin que se note al primer disco.
+      setTimeout(() => {
+        place(step - albums.length, false);
+        void track.offsetWidth;
+        track.classList.remove("no-anim");
+      }, 1300);
+    }
+  }
+  function scheduleSteps() {
+    clearInterval(stepTimer);
+    if (motion.matches || marqueeHover || !marqueeVisible || document.hidden || deck.open)
+      return;
+    stepTimer = setInterval(advance, 3400);
+  }
+  marquee.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "touch") return;
+    marqueeHover = true;
+    scheduleSteps();
+  });
+  marquee.addEventListener("pointerleave", () => {
+    marqueeHover = false;
+    scheduleSteps();
+  });
+  marquee.addEventListener("focusin", (event) => {
+    const disc = event.target.closest(".disc");
+    if (disc) place(discs.indexOf(disc));
+    marqueeHover = true;
+    scheduleSteps();
+  });
+  marquee.addEventListener("focusout", () => {
+    marqueeHover = false;
+    scheduleSteps();
+  });
+  deck.addEventListener("close", scheduleSteps);
+  document.addEventListener("visibilitychange", scheduleSteps);
+  window.addEventListener("resize", () => place(step, false));
+  new IntersectionObserver(([entry]) => {
+    marqueeVisible = entry.isIntersecting;
+    scheduleSteps();
+  }, { threshold: 0.3 }).observe(marquee);
+  // Deslizar en móvil para pasar disco.
+  let touchX = null;
+  marquee.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+  marquee.addEventListener("touchend", (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) < 40) return;
+    if (dx < 0) advance();
+    else if (step > 0) place(step - 1);
+    scheduleSteps();
+  }, { passive: true });
+  place(0, false);
   sleeves.forEach((sleeve, i) =>
     sleeve.addEventListener("click", () => {
       if (i !== current) load(i);
