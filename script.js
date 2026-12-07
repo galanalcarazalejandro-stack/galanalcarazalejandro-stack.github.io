@@ -624,6 +624,20 @@ folders.forEach((folder) =>
 document.addEventListener("visibilitychange", syncFolderVideos);
 syncFolderVideos();
 
+// Pausa las animaciones CSS de las secciones que no están en pantalla.
+if ("IntersectionObserver" in window) {
+  const offscreen = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((entry) =>
+        entry.target.classList.toggle("is-offscreen", !entry.isIntersecting),
+      ),
+    { rootMargin: "120px 0px" },
+  );
+  document
+    .querySelectorAll("main > section:not(.hero)")
+    .forEach((section) => offscreen.observe(section));
+}
+
 function splitBounceText(element) {
   const accessibleText = element.innerText.replace(/\s+/g, " ").trim();
   element.setAttribute("aria-label", accessibleText);
@@ -678,6 +692,7 @@ function updateScrollEffects() {
   heroStage.style.setProperty("--hero-scale", scale.toFixed(4));
   heroStage.style.setProperty("--hero-shadow", (progress * 0.24).toFixed(3));
   heroStage.style.visibility = progress >= 1 ? "hidden" : "visible";
+  heroSection.classList.toggle("is-offscreen", progress >= 1);
 }
 function scheduleScrollEffects() {
   if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollEffects);
@@ -707,6 +722,11 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
 (() => {
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  // Luz ambiental: un elemento fijo que se mueve, sin recalcular toda la página.
+  const glow = document.createElement("div");
+  glow.className = "ambient-glow";
+  glow.setAttribute("aria-hidden", "true");
+  document.body.prepend(glow);
   if (!("showPopover" in HTMLElement.prototype)) return;
 
   const layer = document.createElement("div");
@@ -756,8 +776,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     frame = 0;
     if (!visible) return;
     ring.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    document.body.style.setProperty("--ambient-x", `${x}px`);
-    document.body.style.setProperty("--ambient-y", `${y}px`);
+    glow.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     if (surface) {
       const bounds = surface.getBoundingClientRect();
       surface.style.setProperty("--glow-x", `${x - bounds.left}px`);
@@ -876,10 +895,16 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   let frame = 0;
   const norm = (a) => ((((a + span / 2) % span) + span) % span) - span / 2;
 
+  // Medidas en caché: solo se leen al cambiar el tamaño de la ventana.
+  let box = null;
+  let cardW = 0;
+  function measure() {
+    box = ring.getBoundingClientRect();
+    cardW = all[0].offsetWidth;
+  }
   function layout() {
-    const box = ring.getBoundingClientRect();
+    if (!box || !cardW) measure();
     const radius = Math.max(380, box.width * 0.5);
-    const cardW = all[0].offsetWidth;
     const prevStep = step;
     step = (Math.asin(Math.min(0.9, (cardW * 1.14) / radius)) * 180) / Math.PI;
     span = step * all.length;
@@ -895,11 +920,16 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       card.style.opacity = fade.toFixed(3);
       card.style.visibility = fade === 0 ? "hidden" : "visible";
       card.style.zIndex = String(1000 - Math.round(Math.abs(angle) * 5));
-      if (fade > 0) {
-        const r = card.getBoundingClientRect();
-        const cut = Math.max(0, Math.min(1, (center - r.left) / r.width));
-        card.style.setProperty("--cut", `${(cut * 100).toFixed(1)}%`);
-      }
+    });
+    // Primero se escriben todas las posiciones y luego se leen de una vez,
+    // para que el navegador calcule el diseño una sola vez por fotograma.
+    const cuts = all.map((card) => {
+      if (card.style.visibility === "hidden") return null;
+      const r = card.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (center - r.left) / r.width));
+    });
+    cuts.forEach((cut, i) => {
+      if (cut !== null) all[i].style.setProperty("--cut", `${(cut * 100).toFixed(1)}%`);
     });
   }
   function tick(now) {
@@ -992,7 +1022,10 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     visible = entry.isIntersecting;
     if (visible) start();
   }).observe(ring);
-  window.addEventListener("resize", layout);
+  window.addEventListener("resize", () => {
+    measure();
+    layout();
+  });
   document.addEventListener("visibilitychange", start);
   layout();
   fromHash();
@@ -1360,7 +1393,17 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   let drag = null;
 
   const pad = (n) => String(n).padStart(2, "0");
-  const center = (el) => el.offsetLeft + el.offsetWidth / 2;
+  // Posiciones en caché: se leen al cargar y al cambiar el tamaño.
+  let centers = [];
+  let widths = [];
+  function measure() {
+    centers = frames.map((el) => el.offsetLeft + el.offsetWidth / 2);
+    widths = frames.map((el) => el.offsetWidth);
+  }
+  const center = (el) => {
+    if (!centers.length) measure();
+    return centers[frames.indexOf(el)];
+  };
   function scrollToFrame(i, smooth = true) {
     const el = frames[(i + frames.length) % frames.length];
     strip.scrollTo({
@@ -1379,11 +1422,12 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   }
   function update() {
     frame = 0;
+    if (!centers.length) measure();
     const mid = strip.scrollLeft + strip.clientWidth / 2;
     let best = 0;
     frames.forEach((el, i) => {
-      const d = (center(el) - mid) / el.offsetWidth;
-      if (Math.abs(d) < Math.abs((center(frames[best]) - mid) / frames[best].offsetWidth)) best = i;
+      const d = (centers[i] - mid) / widths[i];
+      if (Math.abs(d) < Math.abs((centers[best] - mid) / widths[best])) best = i;
       const c = Math.max(-2.2, Math.min(2.2, d));
       el.style.setProperty("--d", c.toFixed(3));
       el.style.setProperty("--ad", Math.abs(c).toFixed(3));
@@ -1405,19 +1449,23 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     idle = performance.now();
     queue();
   }, { passive: true });
-  window.addEventListener("resize", queue);
+  window.addEventListener("resize", () => {
+    centers = [];
+    queue();
+  });
 
-  // Código de tiempo del visor.
-  (function tc() {
+  // Código de tiempo del visor: solo corre mientras la tira se ve.
+  let tcFrame = 0;
+  function tc() {
+    tcFrame = 0;
     const el = frames[active];
-    if (el && visible) {
-      const t = el.querySelector("video").currentTime || 0;
-      const f = Math.floor((t % 1) * 30);
-      el.querySelector(".film-tc").textContent =
-        `00:${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}:${pad(f)}`;
-    }
-    requestAnimationFrame(tc);
-  })();
+    if (!el || !visible) return;
+    const t = el.querySelector("video").currentTime || 0;
+    const f = Math.floor((t % 1) * 30);
+    el.querySelector(".film-tc").textContent =
+      `00:${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}:${pad(f)}`;
+    tcFrame = requestAnimationFrame(tc);
+  }
 
   // Arrastrar con el ratón (en táctil el desplazamiento es nativo).
   strip.addEventListener("pointerdown", (e) => {
@@ -1465,6 +1513,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     play(visible ? active : -1);
+    if (visible && !tcFrame) tcFrame = requestAnimationFrame(tc);
   }, { threshold: 0.35 }).observe(strip);
 
   // Visor a pantalla completa con sonido.
