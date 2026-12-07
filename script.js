@@ -56,6 +56,28 @@ if (typeof window === "undefined") {
   );
 } else {
 const projects = {
+  magus: {
+    title: "MAGUS",
+    video: "imagenes/film-branding-magus.mp4",
+    poster: "imagenes/film-branding-magus.webp",
+    links: [
+      ["Abrir vídeo", "imagenes/film-branding-magus.mp4"],
+      ["Portada El Rookie", "imagenes/magus-02.webp"],
+      ["Portada Make It Real", "imagenes/magus-08.webp"],
+    ],
+  },
+  eladio: {
+    title: "ELADIO CARRIÓN · FAN BRANDING",
+    video: "imagenes/film-eladio-carrion.mp4",
+    poster: "imagenes/film-eladio-carrion.webp",
+    links: [["Abrir vídeo", "imagenes/film-eladio-carrion.mp4"]],
+  },
+  kiddkeo: {
+    title: "KIDD KEO · FAN BRANDING",
+    video: "imagenes/film-kidd-keo.mp4",
+    poster: "imagenes/film-kidd-keo.webp",
+    links: [["Abrir vídeo", "imagenes/film-kidd-keo.mp4"]],
+  },
   carmin: {
     title: "CARMÍN",
     youtubeId: "8_iNv5ftGKc",
@@ -1213,6 +1235,197 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       event.preventDefault();
       setPlaying(!playing);
     }
+  });
+})();
+
+(() => {
+  // Filmmaking: tira de película en vertical. El fotograma del centro se
+  // reproduce en silencio; al pulsarlo se abre con sonido.
+  const strip = document.getElementById("film-strip");
+  if (!strip) return;
+  const frames = [...strip.querySelectorAll(".film-frame")];
+  const tabs = [...document.querySelectorAll(".film-tab")];
+  const bar = document.getElementById("film-progress");
+  const count = document.getElementById("film-count");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const total = String(frames.length).padStart(2, "0");
+  let active = -1;
+  let visible = false;
+  let frame = 0;
+  let idle = 0;
+  let drag = null;
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const center = (el) => el.offsetLeft + el.offsetWidth / 2;
+  function scrollToFrame(i, smooth = true) {
+    const el = frames[(i + frames.length) % frames.length];
+    strip.scrollTo({
+      left: center(el) - strip.clientWidth / 2,
+      behavior: smooth && !motion.matches ? "smooth" : "auto",
+    });
+  }
+  function play(i) {
+    frames.forEach((el, j) => {
+      const video = el.querySelector("video");
+      if (j === i && visible && !motion.matches) {
+        if (!video.src) video.src = el.dataset.src;
+        video.play().catch(() => {});
+      } else if (!video.paused) video.pause();
+    });
+  }
+  function update() {
+    frame = 0;
+    const mid = strip.scrollLeft + strip.clientWidth / 2;
+    let best = 0;
+    frames.forEach((el, i) => {
+      const d = (center(el) - mid) / el.offsetWidth;
+      if (Math.abs(d) < Math.abs((center(frames[best]) - mid) / frames[best].offsetWidth)) best = i;
+      const c = Math.max(-2.2, Math.min(2.2, d));
+      el.style.setProperty("--d", c.toFixed(3));
+      el.style.setProperty("--ad", Math.abs(c).toFixed(3));
+    });
+    const max = strip.scrollWidth - strip.clientWidth;
+    bar.style.transform = `scaleX(${max > 0 ? (strip.scrollLeft / max).toFixed(3) : 0})`;
+    if (best !== active) {
+      active = best;
+      frames.forEach((el, i) => el.classList.toggle("is-active", i === best));
+      count.textContent = `${pad(best + 1)} / ${total}`;
+      tabs.forEach((t) =>
+        t.setAttribute("aria-pressed", String(t.dataset.cat === frames[best].dataset.cat)),
+      );
+      play(best);
+    }
+  }
+  const queue = () => frame || (frame = requestAnimationFrame(update));
+  strip.addEventListener("scroll", () => {
+    idle = performance.now();
+    queue();
+  }, { passive: true });
+  window.addEventListener("resize", queue);
+
+  // Código de tiempo del visor.
+  (function tc() {
+    const el = frames[active];
+    if (el && visible) {
+      const t = el.querySelector("video").currentTime || 0;
+      const f = Math.floor((t % 1) * 30);
+      el.querySelector(".film-tc").textContent =
+        `00:${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}:${pad(f)}`;
+    }
+    requestAnimationFrame(tc);
+  })();
+
+  // Arrastrar con el ratón (en táctil el desplazamiento es nativo).
+  strip.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    drag = { x: e.clientX, left: strip.scrollLeft, moved: false };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 5 && !drag.moved) {
+      drag.moved = true;
+      strip.classList.add("is-dragging");
+    }
+    if (drag.moved) strip.scrollLeft = drag.left - dx;
+  });
+  window.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    strip.classList.remove("is-dragging");
+    if (moved) {
+      strip.dataset.dragged = "1";
+      setTimeout(() => (strip.dataset.dragged = "0"), 0);
+      scrollToFrame(active);
+    }
+  });
+
+  document.getElementById("film-prev").addEventListener("click", () => scrollToFrame(active - 1));
+  document.getElementById("film-next").addEventListener("click", () => scrollToFrame(active + 1));
+  tabs.forEach((t) =>
+    t.addEventListener("click", () =>
+      scrollToFrame(frames.findIndex((el) => el.dataset.cat === t.dataset.cat)),
+    ),
+  );
+
+  // Avanza solo cuando nadie está tocando la tira.
+  setInterval(() => {
+    if (!visible || motion.matches || dialog.open || drag) return;
+    if (performance.now() - idle < 9000) return;
+    if (strip.matches(":hover")) return;
+    scrollToFrame(active + 1);
+    idle = performance.now() - 2500;
+  }, 7000);
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    play(visible ? active : -1);
+  }, { threshold: 0.35 }).observe(strip);
+
+  // Visor a pantalla completa con sonido.
+  const dialog = document.getElementById("film-dialog");
+  const player = document.getElementById("film-player");
+  let open = 0;
+  function show(i) {
+    open = (i + frames.length) % frames.length;
+    const el = frames[open];
+    document.getElementById("film-dialog-title").textContent = el.dataset.title;
+    document.getElementById("film-dialog-sub").textContent = el.dataset.sub;
+    document.getElementById("film-dcount").textContent = `${pad(open + 1)} / ${total}`;
+    player.poster = el.querySelector("img").src;
+    player.src = el.dataset.src;
+    player.play().catch(() => {});
+  }
+  function close() {
+    if (!dialog.open) return;
+    player.pause();
+    dialog.classList.add("is-closing");
+    setTimeout(() => {
+      dialog.classList.remove("is-closing");
+      dialog.close();
+    }, motion.matches ? 0 : 280);
+  }
+  frames.forEach((el, i) =>
+    el.addEventListener("click", () => {
+      if (strip.dataset.dragged === "1") return;
+      if (i !== active) {
+        scrollToFrame(i);
+        return;
+      }
+      el.querySelector("video").pause();
+      show(i);
+      dialog.showModal();
+    }),
+  );
+  document.getElementById("film-close").addEventListener("click", close);
+  document.getElementById("film-dprev").addEventListener("click", () => show(open - 1));
+  document.getElementById("film-dnext").addEventListener("click", () => show(open + 1));
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    scrollToFrame(open, false);
+    play(active);
+  });
+
+  // Llegar con #coches-de-lujo o #promocionales.
+  function fromHash() {
+    const t = tabs.find((b) => "#" + b.id === location.hash);
+    if (t) t.click();
+  }
+  window.addEventListener("hashchange", fromHash);
+  requestAnimationFrame(() => {
+    scrollToFrame(0, false);
+    update();
+    fromHash();
   });
 })();
 
