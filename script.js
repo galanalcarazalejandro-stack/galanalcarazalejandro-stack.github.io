@@ -1084,8 +1084,88 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     (disc) => ({
       title: disc.querySelector(".disc-title").textContent,
       src: disc.querySelector("img").getAttribute("src"),
+      yt: disc.dataset.yt || "",
     }),
   );
+
+  // Música: reproductor de YouTube en la pantalla del tocadiscos. La API se
+  // carga solo la primera vez que se abre el tocadiscos.
+  const screen = document.getElementById("deck-screen");
+  let player = null;
+  let playerReady = false;
+  let loadedId = "";
+  let apiPromise = null;
+  function loadApi() {
+    if (apiPromise) return apiPromise;
+    apiPromise = new Promise((resolve) => {
+      if (window.YT?.Player) return resolve();
+      const previous = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        previous?.();
+        resolve();
+      };
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      document.head.append(script);
+    });
+    return apiPromise;
+  }
+  function ensurePlayer() {
+    return loadApi().then(
+      () =>
+        player ||
+        new Promise((resolve) => {
+          player = new YT.Player("deck-yt", {
+            width: "100%",
+            height: "100%",
+            host: "https://www.youtube-nocookie.com",
+            playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+            events: {
+              onReady: () => {
+                playerReady = true;
+                resolve(player);
+              },
+              onStateChange: (event) => {
+                const st = event.data;
+                screen.classList.toggle("is-on", st === 1 || st === 3);
+                // Si se pausa desde el propio vídeo, el plato también para.
+                if ((st === 2 || st === 0) && playing && !swapping) setPlaying(false, true);
+                if (st === 1 && !playing) setPlaying(true, true);
+              },
+            },
+          });
+        }),
+    );
+  }
+  let swapping = false;
+  function syncMusic() {
+    const id = albums[current].yt;
+    screen.classList.toggle("has-song", Boolean(id));
+    if (!id) {
+      if (playerReady) player.pauseVideo();
+      return;
+    }
+    if (!deck.open) return;
+    ensurePlayer().then(() => {
+      if (!deck.open) return;
+      if (loadedId !== id) {
+        loadedId = id;
+        if (playing) player.loadVideoById(id);
+        else player.cueVideoById(id);
+      } else if (playing) player.playVideo();
+      else player.pauseVideo();
+      applyRate();
+    });
+  }
+  function applyRate() {
+    if (!playerReady) return;
+    const want = 1 + Number(pitch.value) / 100;
+    const rates = player.getAvailablePlaybackRates?.() || [1];
+    // YouTube solo admite ciertas velocidades: se usa la más cercana.
+    const best = rates.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), 1);
+    player.setPlaybackRate(best);
+  }
   const turntable = deck.querySelector(".turntable");
   const record = document.getElementById("deck-record");
   const art = document.getElementById("deck-art");
@@ -1125,15 +1205,17 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
-  function setPlaying(value) {
+  function setPlaying(value, fromPlayer = false) {
     playing = value;
     turntable.classList.toggle("is-playing", playing);
     power.setAttribute("aria-pressed", String(playing));
     run();
+    if (!fromPlayer) syncMusic();
   }
   function show(index) {
     current = (index + albums.length) % albums.length;
     const album = albums[current];
+    screen.classList.toggle("has-song", Boolean(album.yt));
     title.textContent = album.title;
     link.href = album.src;
     sleeves.forEach((sleeve, i) =>
@@ -1151,6 +1233,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       return;
     }
     // El disco sale del plato, entra el nuevo y el brazo vuelve a bajar.
+    swapping = true;
     setPlaying(false);
     record.classList.remove("is-entering");
     record.classList.add("is-leaving");
@@ -1162,7 +1245,9 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       record.classList.add("is-entering");
       swapTimer = setTimeout(() => {
         record.classList.remove("is-entering");
+        swapping = false;
         if (autoplay || wasPlaying) setPlaying(true);
+        else syncMusic();
       }, 650);
     }, wasPlaying ? 520 : 420);
   }
@@ -1173,6 +1258,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     angle = 0;
     record.classList.remove("is-leaving");
     deck.showModal();
+    ensurePlayer();
     clearInterval(stepTimer);
     if (!motion.matches) {
       record.classList.add("is-entering");
@@ -1187,7 +1273,10 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
   }
   function close() {
     clearTimeout(swapTimer);
+    swapping = false;
     setPlaying(false);
+    if (playerReady) player.stopVideo();
+    loadedId = "";
     closeWithAnimation(deck, () => opener?.focus({ preventScroll: true }));
   }
 
@@ -1349,7 +1438,10 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     }),
   );
   power.addEventListener("click", () => setPlaying(!playing));
-  pitch.addEventListener("input", run);
+  pitch.addEventListener("input", () => {
+    run();
+    applyRate();
+  });
   document
     .getElementById("deck-prev")
     .addEventListener("click", () => load(current - 1));

@@ -4169,3 +4169,88 @@ body::after {
 .folder.is-active .folder-media-gradient::before {
   opacity: 1;
 }
+
+/* Pantalla del tocadiscos con la canción (reproductor de YouTube) */
+.deck {
+  grid-template-rows: auto auto 1fr;
+}
+.deck-sleeves {
+  grid-column: 1;
+  grid-row: 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.deck-screen {
+  grid-column: 1;
+  grid-row: 3;
+}
+.turntable {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+}
+.deck-screen {
+  position: relative;
+  align-self: start;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid rgba(207, 227, 255, 0.25);
+  border-radius: 12px;
+  background:
+    var(--grain),
+    radial-gradient(80% 80% at 50% 100%, rgba(47, 107, 255, 0.45), transparent 70%),
+    linear-gradient(160deg, #05070d, #0a1430);
+  background-size: 180px, auto, auto;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 16px 40px rgba(5, 7, 13, 0.45);
+}
+.deck-screen iframe {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.deck-screen:not(.has-song) iframe {
+  visibility: hidden;
+}
+.deck-screen-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  color: rgba(207, 227, 255, 0.7);
+}
+.deck-screen .idle-none,
+.deck-screen:not(.has-song) .idle-song {
+  display: none;
+}
+.deck-screen:not(.has-song) .idle-none {
+  display: inline;
+}
+@media (max-width: 760px) {
+  .deck-sleeves {
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-columns: repeat(10, 64px);
+  }
+  .turntable {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .deck-screen {
+    grid-column: 1;
+    grid-row: 4;
+    width: 100%;
+    min-height: 200px;
+  }
+}
