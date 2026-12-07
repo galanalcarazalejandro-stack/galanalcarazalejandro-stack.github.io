@@ -810,126 +810,225 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
 })();
 
 (() => {
-  const carousel = document.querySelector(".album-carousel");
-  if (!carousel) return;
-  const albums = [...carousel.querySelectorAll(".album")];
-  const dots = [...carousel.querySelectorAll(".album-dot")];
-  const caption = carousel.querySelector(".album-caption");
+  const marquee = document.getElementById("disc-marquee");
+  const deck = document.getElementById("deck-dialog");
+  if (!marquee || !deck) return;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const albums = [...marquee.querySelectorAll(".disc:not([aria-hidden])")].map(
+    (disc) => ({
+      title: disc.querySelector(".disc-title").textContent,
+      src: disc.querySelector("img").getAttribute("src"),
+    }),
+  );
+  const turntable = deck.querySelector(".turntable");
+  const record = document.getElementById("deck-record");
+  const art = document.getElementById("deck-art");
+  const title = document.getElementById("deck-title");
+  const link = document.getElementById("deck-link");
+  const power = document.getElementById("deck-power");
+  const pitch = document.getElementById("deck-pitch");
+  const sleeves = [...deck.querySelectorAll(".sleeve")];
   let current = 0;
-  let timer;
-  let inView = false;
-  let hovered = false;
-  let focused = false;
+  let playing = false;
+  let angle = 0;
+  let speed = 0; // grados por segundo
+  let frame = 0;
+  let last = 0;
+  let swapTimer = 0;
+  let opener = null;
 
-  albums.forEach((album, index) => {
-    album.querySelector(".vinyl-cover").style.backgroundImage =
-      `url("${album.dataset.coverUrl}")`;
-    album.addEventListener("click", () => goTo(index, true));
-  });
-
-  function schedule() {
-    clearInterval(timer);
-    if (!motion.matches && inView && !hovered && !focused && !document.hidden) {
-      timer = setInterval(() => goTo(current + 1), 4000);
+  // 33⅓ rpm = 200°/s, ajustado por el pitch (±8 %).
+  const targetSpeed = () => (playing ? 200 * (1 + Number(pitch.value) / 100) : 0);
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    const target = targetSpeed();
+    // Arranque y frenada con inercia, como un plato real.
+    speed += (target - speed) * Math.min(1, dt * (playing ? 2.2 : 1.4));
+    angle = (angle + speed * dt) % 360;
+    record.style.setProperty("--angle", `${angle.toFixed(2)}deg`);
+    if (deck.open && (playing || speed > 0.5)) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      frame = 0;
+      speed = playing ? speed : 0;
     }
   }
-
-  function goTo(index, announce = false) {
+  function run() {
+    if (frame || motion.matches) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  function setPlaying(value) {
+    playing = value;
+    turntable.classList.toggle("is-playing", playing);
+    power.setAttribute("aria-pressed", String(playing));
+    run();
+  }
+  function show(index) {
     current = (index + albums.length) % albums.length;
-    albums.forEach((album, i) => {
-      const center = i === current;
-      const left = i === (current - 1 + albums.length) % albums.length;
-      const right = i === (current + 1) % albums.length;
-      album.classList.toggle("is-center", center);
-      album.classList.toggle("is-left", left);
-      album.classList.toggle("is-right", right);
-      album.classList.toggle("is-hidden", !center && !left && !right);
-      album.setAttribute("aria-current", String(center));
-      album.setAttribute("aria-hidden", String(!center && !left && !right));
-      album.tabIndex = center ? 0 : -1;
-      dots[i].setAttribute("aria-current", String(center));
-    });
-    caption.setAttribute("aria-live", announce ? "polite" : "off");
-    caption.textContent = albums[current].dataset.title;
-    schedule();
+    const album = albums[current];
+    title.textContent = album.title;
+    link.href = album.src;
+    sleeves.forEach((sleeve, i) =>
+      sleeve.setAttribute("aria-pressed", String(i === current)),
+    );
+  }
+  function load(index, autoplay = true) {
+    const wasPlaying = playing;
+    show(index);
+    const src = albums[current].src;
+    clearTimeout(swapTimer);
+    if (motion.matches || !deck.open) {
+      art.src = src;
+      if (autoplay) setPlaying(true);
+      return;
+    }
+    // El disco sale del plato, entra el nuevo y el brazo vuelve a bajar.
+    setPlaying(false);
+    record.classList.remove("is-entering");
+    record.classList.add("is-leaving");
+    swapTimer = setTimeout(() => {
+      art.src = src;
+      angle = 0;
+      record.classList.remove("is-leaving");
+      void record.offsetWidth;
+      record.classList.add("is-entering");
+      swapTimer = setTimeout(() => {
+        record.classList.remove("is-entering");
+        if (autoplay || wasPlaying) setPlaying(true);
+      }, 650);
+    }, wasPlaying ? 520 : 420);
+  }
+  function open(index) {
+    opener = document.activeElement;
+    show(index);
+    art.src = albums[current].src;
+    angle = 0;
+    record.classList.remove("is-leaving");
+    deck.showModal();
+    clearInterval(stepTimer);
+    if (!motion.matches) {
+      record.classList.add("is-entering");
+      clearTimeout(swapTimer);
+      swapTimer = setTimeout(() => {
+        record.classList.remove("is-entering");
+        setPlaying(true);
+      }, 700);
+    } else {
+      setPlaying(true);
+    }
+  }
+  function close() {
+    clearTimeout(swapTimer);
+    setPlaying(false);
+    closeWithAnimation(deck, () => opener?.focus({ preventScroll: true }));
   }
 
-  dots.forEach((dot, index) =>
-    dot.addEventListener("click", () => goTo(index, true)),
+  marquee.querySelectorAll(".disc").forEach((disc) =>
+    disc.addEventListener("click", () => open(Number(disc.dataset.index))),
   );
-  carousel
-    .querySelector(".album-prev")
-    .addEventListener("click", () => goTo(current - 1, true));
-  carousel
-    .querySelector(".album-next")
-    .addEventListener("click", () => goTo(current + 1, true));
-  carousel.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+
+  // Los discos pasan de uno en uno: avanzan, se paran en el centro y siguen.
+  const track = marquee.querySelector(".disc-track");
+  const discs = [...track.querySelectorAll(".disc")];
+  let step = 0;
+  let stepTimer = 0;
+  let marqueeHover = false;
+  let marqueeVisible = false;
+  function place(index, animate = true) {
+    step = index;
+    track.classList.toggle("no-anim", !animate);
+    const shift = discs[step].offsetLeft - discs[0].offsetLeft;
+    track.style.setProperty("--shift", `${-shift}px`);
+    discs.forEach((disc, i) => disc.classList.toggle("is-current", i === step));
+  }
+  function advance() {
+    place(step + 1);
+    if (step >= albums.length) {
+      // Al llegar a las copias, vuelve sin que se note al primer disco.
+      setTimeout(() => {
+        place(step - albums.length, false);
+        void track.offsetWidth;
+        track.classList.remove("no-anim");
+      }, 1300);
+    }
+  }
+  function scheduleSteps() {
+    clearInterval(stepTimer);
+    if (motion.matches || marqueeHover || !marqueeVisible || document.hidden || deck.open)
+      return;
+    stepTimer = setInterval(advance, 3400);
+  }
+  marquee.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "touch") return;
+    marqueeHover = true;
+    scheduleSteps();
+  });
+  marquee.addEventListener("pointerleave", () => {
+    marqueeHover = false;
+    scheduleSteps();
+  });
+  marquee.addEventListener("focusin", (event) => {
+    const disc = event.target.closest(".disc");
+    if (disc) place(discs.indexOf(disc));
+    marqueeHover = true;
+    scheduleSteps();
+  });
+  marquee.addEventListener("focusout", () => {
+    marqueeHover = false;
+    scheduleSteps();
+  });
+  deck.addEventListener("close", scheduleSteps);
+  document.addEventListener("visibilitychange", scheduleSteps);
+  window.addEventListener("resize", () => place(step, false));
+  new IntersectionObserver(([entry]) => {
+    marqueeVisible = entry.isIntersecting;
+    scheduleSteps();
+  }, { threshold: 0.3 }).observe(marquee);
+  // Deslizar en móvil para pasar disco.
+  let touchX = null;
+  marquee.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+  marquee.addEventListener("touchend", (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) < 40) return;
+    if (dx < 0) advance();
+    else if (step > 0) place(step - 1);
+    scheduleSteps();
+  }, { passive: true });
+  place(0, false);
+  sleeves.forEach((sleeve, i) =>
+    sleeve.addEventListener("click", () => {
+      if (i !== current) load(i);
+    }),
+  );
+  power.addEventListener("click", () => setPlaying(!playing));
+  pitch.addEventListener("input", run);
+  document
+    .getElementById("deck-prev")
+    .addEventListener("click", () => load(current - 1));
+  document
+    .getElementById("deck-next")
+    .addEventListener("click", () => load(current + 1));
+  document.getElementById("deck-close").addEventListener("click", close);
+  deck.addEventListener("cancel", (event) => {
     event.preventDefault();
-    const albumFocused = event.target.closest(".album");
-    goTo(
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? albums.length - 1
-          : current + (event.key === "ArrowRight" ? 1 : -1),
-      true,
-    );
-    if (albumFocused) albums[current].focus({ preventScroll: true });
+    close();
   });
-  carousel.addEventListener("mouseenter", () => {
-    hovered = true;
-    schedule();
+  deck.addEventListener("click", (event) => {
+    if (event.target === deck && clickedOutside(event, deck)) close();
   });
-  carousel.addEventListener("mouseleave", () => {
-    hovered = false;
-    schedule();
+  deck.addEventListener("keydown", (event) => {
+    if (event.target === pitch) return;
+    if (event.key === "ArrowRight") load(current + 1);
+    if (event.key === "ArrowLeft") load(current - 1);
+    if (event.key === " " && event.target === deck) {
+      event.preventDefault();
+      setPlaying(!playing);
+    }
   });
-  carousel.addEventListener("focusin", () => {
-    focused = true;
-    schedule();
-  });
-  carousel.addEventListener("focusout", () => {
-    requestAnimationFrame(() => {
-      focused = carousel.contains(document.activeElement);
-      schedule();
-    });
-  });
-  let touchStart;
-  const stage = carousel.querySelector(".album-stage");
-  stage.addEventListener(
-    "touchstart",
-    (event) => {
-      touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-    },
-    { passive: true },
-  );
-  stage.addEventListener(
-    "touchend",
-    (event) => {
-      if (!touchStart) return;
-      const dx = event.changedTouches[0].clientX - touchStart.x;
-      const dy = event.changedTouches[0].clientY - touchStart.y;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy))
-        goTo(current + (dx < 0 ? 1 : -1), true);
-      touchStart = null;
-    },
-    { passive: true },
-  );
-  stage.addEventListener("touchcancel", () => {
-    touchStart = null;
-  });
-  document.addEventListener("visibilitychange", schedule);
-  motion.addEventListener("change", schedule);
-  new IntersectionObserver(
-    ([entry]) => {
-      inView = entry.isIntersecting;
-      schedule();
-    },
-    { threshold: 0.25 },
-  ).observe(carousel);
-  goTo(0);
 })();
 
 }
