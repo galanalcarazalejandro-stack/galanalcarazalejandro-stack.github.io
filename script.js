@@ -1111,10 +1111,11 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     });
     return apiPromise;
   }
+  let playerPromise = null;
   function ensurePlayer() {
-    return loadApi().then(
+    if (playerPromise) return playerPromise;
+    playerPromise = loadApi().then(
       () =>
-        player ||
         new Promise((resolve) => {
           player = new YT.Player("deck-yt", {
             width: "100%",
@@ -1137,6 +1138,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
           });
         }),
     );
+    return playerPromise;
   }
   let swapping = false;
   function syncMusic() {
