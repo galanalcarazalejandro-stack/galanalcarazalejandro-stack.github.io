@@ -1352,17 +1352,18 @@ body {
     radial-gradient(ellipse at 96% 75%, #d8d9ff 0%, transparent 45%), #edf4ff;
   background-attachment: fixed;
 }
-body::before {
-  content: "";
+/* Luz que sigue al ratón: se mueve con transform en vez de repintar. */
+.ambient-glow {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: -1;
+  width: 1160px;
+  height: 1160px;
+  margin: -580px 0 0 -580px;
   pointer-events: none;
-  background: radial-gradient(
-    580px circle at var(--ambient-x, 60vw) var(--ambient-y, 30vh),
-    rgba(93, 197, 255, 0.26),
-    transparent 75%
-  );
+  background: radial-gradient(580px circle at 50% 50%, rgba(93, 197, 255, 0.26), transparent 75%);
+  transform: translate3d(60vw, 30vh, 0);
 }
 .site-header,
 .site-footer,
@@ -1763,6 +1764,27 @@ body {
     linear-gradient(180deg, #eef4ff, #d6e3fa);
   background-attachment: fixed;
 }
+/* El fondo fijo va en su propia capa para no repintarlo al hacer scroll.
+   Va en html (fuera del grupo aislado del body) para que el grano se
+   mezcle exactamente igual que antes. */
+html {
+  background: #d6e3fa;
+}
+body {
+  background: transparent;
+}
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 50% at 0% 10%, #ffffff 0%, transparent 60%),
+    radial-gradient(60% 60% at 100% 60%, rgba(47, 107, 255, 0.28), transparent 70%),
+    radial-gradient(80% 60% at 20% 100%, rgba(10, 20, 48, 0.35), transparent 70%),
+    linear-gradient(180deg, #eef4ff, #d6e3fa);
+}
 /* Grano global, encima de todo el contenido pero sin bloquear clics. */
 body::after {
   content: "";
@@ -2145,10 +2167,19 @@ body::after {
     radial-gradient(60% 50% at 20% 80%, rgba(220, 235, 255, 0.6), transparent 70%),
     linear-gradient(200deg, #05070d, #0a1430 50%, #1a4bd1);
   background-size: 160% 160%;
-  animation: gradient-pan 9s ease-in-out infinite alternate;
 }
+/* El degradado se desplaza con transform (misma imagen, sin repintar). */
 .folder-media-gradient::before {
-  display: none;
+  inset: 0 auto auto 0;
+  z-index: 0;
+  width: 160%;
+  height: 160%;
+  background: inherit;
+  background-size: 100% 100%;
+  mix-blend-mode: normal;
+  opacity: 1;
+  animation: gradient-pan 9s ease-in-out infinite alternate;
+  will-change: transform;
 }
 .folder-media-gradient span {
   position: relative;
@@ -2168,8 +2199,8 @@ body::after {
   font-size: clamp(44px, 6vw, 110px);
 }
 @keyframes gradient-pan {
-  from { background-position: 0% 0%; }
-  to { background-position: 100% 100%; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-37.5%, -37.5%, 0); }
 }
 /* Texto de la carpeta abierta */
 .folder-info {
@@ -4126,4 +4157,15 @@ body::after {
 }
 .disc-marquee img {
   -webkit-user-drag: none;
+}
+
+/* Las animaciones de lo que no está en pantalla se pausan (no se ven). */
+.is-offscreen,
+.is-offscreen *,
+.is-offscreen *::before,
+.is-offscreen *::after {
+  animation-play-state: paused !important;
+}
+.folder.is-active .folder-media-gradient::before {
+  opacity: 1;
 }
