@@ -3254,6 +3254,7 @@ body::after {
   max-width: none;
   transform: translateX(-50%);
   filter: url(#cut-outline) drop-shadow(0 20px 40px rgba(5, 7, 13, 0.6));
+  clip-path: inset(-30% -30% 0 -30%);
 }
 .bio-defs {
   position: absolute;
