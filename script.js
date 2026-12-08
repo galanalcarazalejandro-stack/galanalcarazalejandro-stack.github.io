@@ -1302,6 +1302,14 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     const shift = discs[step].offsetLeft - discs[0].offsetLeft;
     track.style.setProperty("--shift", `${-shift}px`);
     discs.forEach((disc, i) => disc.classList.toggle("is-current", i === step));
+    markFar(step);
+  }
+  // Los discos lejos de la pantalla se ocultan (no se ven) para ahorrar
+  // memoria y trabajo, sobre todo en el móvil.
+  function markFar(center) {
+    discs.forEach((disc, i) =>
+      disc.classList.toggle("is-far", !motion.matches && Math.abs(i - center) > 2),
+    );
   }
   function advance() {
     place(step + 1);
@@ -1388,6 +1396,7 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
       0,
     );
     discs.forEach((disc, i) => disc.classList.toggle("is-current", i === near));
+    markFar(near);
   });
   function endDrag(event) {
     if (!drag || event.pointerId !== drag.id) return;
